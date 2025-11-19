@@ -1,13 +1,65 @@
+import os
 from textwrap import dedent
 from agno.agent import Agent
 from agno.run.agent import RunOutput
 from agno.tools.serpapi import SerpApiTools
+from dotenv import load_dotenv
 import streamlit as st
 import re
 from agno.models.openai import OpenAIChat
 from icalendar import Calendar, Event
 from datetime import datetime, timedelta
 
+# Optional: use the specific Streamlit exception if available
+try:
+    from streamlit.runtime.secrets import StreamlitSecretNotFoundError
+except Exception:
+    StreamlitSecretNotFoundError = Exception
+
+def get_secret(name: str, ui_label: str):
+    """
+    Read a secret in this order:
+    1. Streamlit secrets (for deployed app)
+    2. Environment variables / .env (for local dev)
+    3. User input in the UI as a last resort
+    """
+    value = None
+
+    try:
+        if hasattr(st, "secrets") and name in st.secrets:
+            value = st.secrets[name]
+    except StreamlitSecretNotFoundError:
+        # No secrets.toml present; ignore and fall back to env / UI
+        pass
+    except Exception:
+        # Any other issue with secrets; ignore and fall back
+        pass
+
+    # 2. Environment variables / api_keys.env
+    if not value:        
+        load_dotenv('api_keys.env')
+        value = os.getenv(name)
+
+# # Load OpenAI API key from api_keys.env
+# openai_api_key = os.getenv('OPENAI_API_KEY')
+
+# if not openai_api_key:
+#     st.warning("OPENAI_API_KEY not found in api_keys.env file")
+#     openai_api_key = st.text_input("Enter OpenAI API Key to access GPT-4o", type="password")
+
+# serp_api_key = os.getenv('SERP_API_KEY')
+
+# if not serp_api_key:
+#     st.warning("SERP_API_KEY not found in api_keys.env file")
+#     serp_api_key = st.text_input("Enter Serp API Key for Search functionality", type="password")
+    
+
+    # 3. UI fallback
+    if not value:
+        st.warning(f"{name} not found in secrets or environment variables.")
+        value = st.text_input(f"Enter {ui_label}", type="password")
+
+    return value
 
 def generate_ics_content(plan_text:str, start_date: datetime = None) -> bytes:
     """
@@ -65,12 +117,10 @@ st.caption("Plan your next adventure with AI Travel Planner by researching and p
 # Initialize session state to store the generated itinerary
 if 'itinerary' not in st.session_state:
     st.session_state.itinerary = None
+# Load environment variables from api_keys.env
 
-# Get OpenAI API key from user
-openai_api_key = st.text_input("Enter OpenAI API Key to access GPT-4o", type="password")
-
-# Get SerpAPI key from the user
-serp_api_key = st.text_input("Enter Serp API Key for Search functionality", type="password")
+openai_api_key = get_secret("OPENAI_API_KEY", "OpenAI API Key to access GPT-4o")
+serp_api_key   = get_secret("SERP_API_KEY",   "Serp API Key for Search functionality")
 
 if openai_api_key and serp_api_key:
     researcher = Agent(

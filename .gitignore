@@ -1,0 +1,7 @@
+# Do not commit local secrets
+.env
+*.env
+api_keys.env
+
+# Streamlit local secrets file (optional, for local use)
+.streamlit/secrets.toml
